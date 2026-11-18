@@ -76,7 +76,7 @@ class ShowInterestButtonView(discord.ui.View):
         try:
             if signups_open:
             #Send them a direct message with the sign up form.
-                await interaction.user.send("Hello!\nYou are receiving this message because you expressed interest in joining the CTC Community Secret Puzzle Santa {current_year}!\nTo complete your sign-up, please click below and submit the form.\nBy doing so, you officially enter the CTC Community Secret puzzle Santa, and agree to adhering to all the rules and deadlines of the event.\nSome of these questions are optional, however the more information you give your Santa, the better they can personalize your gift!", view=SignUpButtonView())
+                await interaction.user.send(f"Hello!\nYou are receiving this message because you expressed interest in joining the CTC Community Secret Puzzle Santa {current_year}!\nTo complete your sign-up, please click below and submit the form.\nBy doing so, you officially enter the CTC Community Secret Puzzle Santa, and agree to adhering to all the rules and deadlines of the event.\nSome of these questions are optional, however the more information you give your Santa, the better they can personalize your gift!", view=SignUpButtonView())
                 await interaction.response.send_message("Glad to have you aboard! You should now see a DM from me (Puzzle Digest Bot) containing the sign-up form. If you don't see this, please DM BenceJoful or the Chief Santa immediately. Thanks!",ephemeral=True)
             else:
                 await interaction.response.send_message(f"Sign-ups for Secret Puzzle Santa {current_year} are closed.  See you next year!", ephemeral=True)
