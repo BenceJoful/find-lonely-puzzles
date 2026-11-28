@@ -9,6 +9,7 @@ import os
 import configparser
 import requests
 import shutil
+import io
 import json
 
 
@@ -106,7 +107,7 @@ class ConfirmButtonView(discord.ui.View):
             #look up their submission in the database.
             #if they exist, upsert to confirm them.  If not, send them a message.
             try:
-                santaRecord = db_items("Santas{current_year}").query_items(
+                santaRecord = db_items(f"Santas{current_year}").query_items(
                     query='select * from c where c.id = "'+str(interaction.user.id)+'"',
                     enable_cross_partition_query=True
                 ).next()
@@ -265,7 +266,8 @@ async def sendGiftMessage(santaRecord, toUser, dbField):
         await message_Bence('Error in processing submit gift button click', embed=discord.Embed(description=traceback.format_exc()[-4000:]))
 
 async def message_Bence(text, embed = None):
-    await bot.get_user(developer_id).send(text, embed=embed)
+    user = await bot.fetch_user(developer_id)
+    await user.send(text, embed=embed)
 
 _dbcontainers = {}
 def db_items(container_name):
@@ -374,6 +376,7 @@ class SantaBot(commands.Bot):
         await bot.tree.sync(guild=guild)
         print(f'Logged in as {self.user} (ID: {self.user.id})')
         print('------')
+        await message_Bence("restarted")
 
 bot = SantaBot()
 
@@ -391,7 +394,11 @@ async def SendMessages(ctx: commands.Context):
         guild = bot.get_guild(int(guild_id))
         for message in messages:
             try:
-                user = guild.get_member_named(message['username']) #BenceJoful#8715
+                #user = guild.get_member_named(message['username']) #BenceJoful#8715
+                user = await bot.fetch_user(message['userid'])
+                user_channel = user.dm_channel
+                if (user_channel is None):
+                    user_channel = await user.create_dm()
                 
                 view = None
                 if message['is_SignUpButton_message'] == 1:
@@ -418,7 +425,7 @@ async def SendMessages(ctx: commands.Context):
                         download_image(file['url'], path)
                         local_files.append(discord.File(path, filename=file['filename']))
 
-                await user.send(message['text'], files=local_files, embed=embed, view=view)
+                await user_channel.send(message['text'], files=local_files, embed=embed, view=view)
 
                 if 'attachments' in message:
                     for i in range(len(local_files)):
@@ -467,6 +474,24 @@ async def GiveSantaRoles(ctx: commands.Context):
             await user.add_roles(role)
         else:
             await message_Bence("Couldn't get member "+id+" to add role "+role.name)
+
+@bot.command()
+@commands.is_owner()
+async def ListSantas(ctx: commands.Context):
+    """Lists users who have filled in the form."""
+    #await ctx.reply("OK, looking them up",ephemeral=True)
+
+    allSantas = []
+    for item in db_items(f"Santas{current_year}").query_items(
+        query='SELECT c.id, c.username, c.signup_realname, c.signup_about_you, c.signup_puzzles_enjoyed, c.signup_favorite_puzzle_types, c.signup_anything_else, c.confirmed, c.santee_id, c.giftJSON FROM c',
+        enable_cross_partition_query=True):
+        allSantas.append(json.dumps(item, indent=True))
+    
+    myJSON = "["+",".join(allSantas)+"]"
+
+    await ctx.reply(f"Here are the {len(allSantas)} Santas:",files=[discord.File(io.StringIO(myJSON),"Santas_"+str(datetime.datetime.now())+".json")])
+    return 
+
 
 @bot.hybrid_command(
     name="lonelypuzzles", description="Search for puzzles which need testing", 
